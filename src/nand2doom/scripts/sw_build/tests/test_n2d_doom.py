@@ -515,6 +515,21 @@ class N2dDoomToolTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "artifact missing"):
                 n2d_doom._verify_picolibc(prefix)
 
+    def test_ninja_binary_is_found_beside_a_rules_python_site_packages(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            repo = Path(temporary)
+            package = repo / "site-packages" / "ninja"
+            package.mkdir(parents=True)
+            (package / "__init__.py").write_text("", encoding="utf-8")
+            binary = repo / "bin" / "ninja"
+            binary.parent.mkdir()
+            binary.write_text("#!/bin/sh\n", encoding="utf-8")
+            fake = mock.Mock(BIN_DIR="", __file__=str(package / "__init__.py"))
+            with mock.patch.dict(sys.modules, {"ninja": fake}):
+                self.assertEqual(n2d_doom._ninja_directory(), None)
+                binary.chmod(0o755)
+                self.assertEqual(n2d_doom._ninja_directory(), str(binary.parent.resolve()))
+
     def test_warning_exceptions_apply_only_to_upstream_sources(self) -> None:
         arguments = ("gcc", Path("engine"), Path("include"), Path("output"),
                      REPO_ROOT)

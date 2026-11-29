@@ -968,7 +968,14 @@ def _ninja_directory() -> str | None:
         import ninja
     except ModuleNotFoundError:
         return None
-    return str(ninja.BIN_DIR)
+    # Why: rules_python installs the wheel's binary at <repo>/bin, beside
+    # <repo>/site-packages, where ninja.BIN_DIR does not look (it is "" there).
+    candidates = [Path(ninja.BIN_DIR)] if ninja.BIN_DIR else []
+    candidates.append(Path(ninja.__file__).resolve().parents[2] / "bin")
+    for candidate in candidates:
+        if os.access(candidate / "ninja", os.X_OK):
+            return str(candidate)
+    return None
 
 
 def _verify_picolibc(prefix: Path) -> dict[str, str]:
